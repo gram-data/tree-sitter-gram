@@ -260,7 +260,7 @@ fn extract_from_zip(data: &[u8], bin_name: &str) -> Result<Vec<u8>, String> {
 
     for i in 0..archive.len() {
         let mut file = archive.by_index(i).map_err(|e| e.to_string())?;
-        let filename = file.name().to_string();
+        let filename = file.name().map_err(|e| e.to_string())?.to_string();
         let basename = std::path::Path::new(&filename)
             .file_name()
             .and_then(|n| n.to_str())
