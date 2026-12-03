@@ -8,6 +8,7 @@ mod lint;
 mod parse;
 mod record_keys;
 mod skill;
+mod tagged_strings;
 mod top_level;
 pub mod utf16;
 

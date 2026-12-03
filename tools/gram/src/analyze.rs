@@ -2,6 +2,7 @@ use tree_sitter::{Node, Tree};
 
 use crate::elements;
 use crate::record_keys;
+use crate::tagged_strings;
 use crate::top_level;
 use crate::utf16;
 
@@ -19,7 +20,6 @@ pub(crate) struct Diagnostic {
 #[derive(Clone, Debug)]
 pub(crate) enum DiagnosticSeverity {
     Error,
-    #[allow(dead_code)] // reserved for future semantic rules
     Warning,
 }
 
@@ -36,6 +36,10 @@ pub(crate) fn analyze_source(source: &str) -> (Tree, Vec<Diagnostic>) {
         source.as_bytes(),
     ));
     diags.extend(record_keys::duplicate_key_diagnostics(
+        tree.root_node(),
+        source.as_bytes(),
+    ));
+    diags.extend(tagged_strings::tag_gap_diagnostics(
         tree.root_node(),
         source.as_bytes(),
     ));
