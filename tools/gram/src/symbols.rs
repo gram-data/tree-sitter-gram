@@ -1,9 +1,10 @@
-//! Definition / reference index aligned with the **current** Gram tree shape (see `grammar.js` / generated parser).
-//!
-//! `queries/locals.scm` still uses `node_pattern subject: ...` patterns; the parser emits `identifier`/`labels`
-//! directly on `node_pattern`. Until queries are updated, this module uses a small AST walk so navigation works.
+//! Definition / reference index for the LSP. A thin view over [`names::Resolution`], so the
+//! linter and the editor agree on what defines a name: its first qualified occurrence, else its
+//! first delimited one. Every other occurrence is a reference.
 
-use tree_sitter::{Node, Tree};
+use tree_sitter::Tree;
+
+use crate::names;
 
 #[derive(Debug, Default, Clone)]
 pub struct SymbolIndex {
@@ -14,8 +15,16 @@ pub struct SymbolIndex {
 
 impl SymbolIndex {
     pub fn from_tree(tree: &Tree, source: &[u8]) -> Self {
+        let res = names::resolve(tree.root_node(), source);
         let mut idx = SymbolIndex::default();
-        walk(tree.root_node(), source, &mut idx);
+        for (i, o) in res.occurrences.iter().enumerate() {
+            let entry = (o.name.clone(), o.start, o.end);
+            if res.definitions.get(&o.name) == Some(&i) {
+                idx.defs.push(entry);
+            } else {
+                idx.refs.push(entry);
+            }
+        }
         idx
     }
 
@@ -48,66 +57,4 @@ impl SymbolIndex {
             .find(|(_, s, e)| *s <= byte_offset && byte_offset < *e)
             .map(|(n, _, _)| n.as_str())
     }
-}
-
-fn walk(node: Node, source: &[u8], idx: &mut SymbolIndex) {
-    match node.kind() {
-        "pattern_reference" => {
-            if let Some(id) = node.child_by_field_name("identifier") {
-                if let Ok(text) = id.utf8_text(source) {
-                    idx.refs
-                        .push((text.to_string(), id.start_byte(), id.end_byte()));
-                }
-            }
-        }
-        "node_pattern" => {
-            if let Some(id) = node.child_by_field_name("identifier") {
-                if let Ok(text) = id.utf8_text(source) {
-                    let has_labels = node.child_by_field_name("labels").is_some();
-                    let has_record = node.child_by_field_name("record").is_some();
-                    if has_labels || has_record {
-                        idx.defs
-                            .push((text.to_string(), id.start_byte(), id.end_byte()));
-                    } else if relationship_parent_field(node).is_some() {
-                        // Bare endpoints on a relationship are use sites (names bind to prior introductions).
-                        idx.refs
-                            .push((text.to_string(), id.start_byte(), id.end_byte()));
-                    }
-                }
-            }
-        }
-        "subject_pattern" => {
-            if let Some(id) = node.child_by_field_name("identifier") {
-                if let Ok(text) = id.utf8_text(source) {
-                    let has_labels = node.child_by_field_name("labels").is_some();
-                    let has_record = node.child_by_field_name("record").is_some();
-                    if has_labels || has_record {
-                        idx.defs
-                            .push((text.to_string(), id.start_byte(), id.end_byte()));
-                    }
-                }
-            }
-        }
-        _ => {}
-    }
-    let mut c = node.walk();
-    for child in node.children(&mut c) {
-        walk(child, source, idx);
-    }
-}
-
-/// If `node` is a direct `left` / `right` child of a `relationship_pattern`, return that field name.
-fn relationship_parent_field(node: Node) -> Option<&'static str> {
-    let parent = node.parent()?;
-    if parent.kind() != "relationship_pattern" {
-        return None;
-    }
-    for field in ["left", "right"] {
-        if let Some(ch) = parent.child_by_field_name(field) {
-            if ch.id() == node.id() {
-                return Some(field);
-            }
-        }
-    }
-    None
 }

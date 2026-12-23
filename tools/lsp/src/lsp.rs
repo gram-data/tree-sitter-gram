@@ -9,9 +9,10 @@ use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer, LspService, Server};
 
-use gram_data::lint::{lint_source, LintOptions};
+use gram_data::lint::{lint_source, lint_workspace, LintOptions};
 use gram_data::utf16;
 use gram_data::SymbolIndex;
+use gram_data::{names, Config, Scope};
 use gram_diagnostics::Severity;
 
 #[derive(Clone, Debug)]
@@ -31,13 +32,89 @@ impl Backend {
         }
     }
 
+    /// The governing `.gramrc` directory and config for `uri`. A missing config means defaults
+    /// (file scope); an invalid one is reported to the user and also means defaults.
+    async fn policy(&self, uri: &Url) -> (Option<PathBuf>, Config) {
+        let Ok(path) = uri.to_file_path() else {
+            return (None, Config::default());
+        };
+        match Config::discover(&path) {
+            Ok(Some((rc, cfg))) => (rc.parent().map(Path::to_path_buf), cfg),
+            Ok(None) => (None, Config::default()),
+            Err(e) => {
+                self.client
+                    .show_message(MessageType::ERROR, format!("gram-lsp: {e}"))
+                    .await;
+                (None, Config::default())
+            }
+        }
+    }
+
+    /// Documents that resolve together with `uri`, ordered by relative path. In file scope that is
+    /// just `uri`; in workspace scope it is every known document under the `.gramrc` directory.
+    async fn scope_docs(&self, uri: &Url) -> Vec<(Url, String)> {
+        let (root, cfg) = self.policy(uri).await;
+        let g = self.docs.read().await;
+        let me = g.get(uri).cloned().map(|t| (uri.clone(), t));
+        let (Some(root), Scope::Workspace) = (root, cfg.scope) else {
+            return me.into_iter().collect();
+        };
+        let canon = std::fs::canonicalize(&root).unwrap_or(root);
+        let mut out: Vec<(String, Url, String)> = g
+            .iter()
+            .filter_map(|(u, t)| {
+                let p = u.to_file_path().ok()?;
+                let p = std::fs::canonicalize(&p).unwrap_or(p);
+                let rel = p.strip_prefix(&canon).ok()?;
+                let rel = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                Some((rel, u.clone(), t.clone()))
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+        out.into_iter().map(|(_, u, t)| (u, t)).collect()
+    }
+
     async fn publish_diagnostics(&self, uri: Url) {
+        let (root, cfg) = self.policy(&uri).await;
+        let opts = LintOptions { strict: cfg.strict };
+        if let (Some(root), Scope::Workspace) = (root, cfg.scope) {
+            // One file's edit can change every file's diagnostics: republish the lot.
+            let docs = self.scope_docs(&uri).await;
+            if docs.iter().any(|(u, _)| u == &uri) {
+                let canon = std::fs::canonicalize(&root).unwrap_or(root);
+                let files: Vec<(String, String)> = docs
+                    .iter()
+                    .map(|(u, t)| {
+                        let p = u.to_file_path().unwrap_or_default();
+                        let p = std::fs::canonicalize(&p).unwrap_or(p);
+                        let rel = p.strip_prefix(&canon).unwrap_or(&p);
+                        let rel = rel
+                            .components()
+                            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                            .collect::<Vec<_>>()
+                            .join("/");
+                        (rel, t.clone())
+                    })
+                    .collect();
+                let all = lint_workspace(&files, &opts);
+                for ((u, _), diags) in docs.iter().zip(all) {
+                    let items: Vec<Diagnostic> = diags.iter().map(to_lsp_diagnostic).collect();
+                    self.client
+                        .publish_diagnostics(u.clone(), items, None)
+                        .await;
+                }
+                return;
+            }
+        }
         let text = {
             let g = self.docs.read().await;
             g.get(&uri).cloned()
         };
         let Some(text) = text else { return };
-        let opts = LintOptions { strict: false };
         let diags = lint_source(&text, &opts);
         let items: Vec<Diagnostic> = diags.iter().map(to_lsp_diagnostic).collect();
         self.client.publish_diagnostics(uri, items, None).await;
@@ -64,53 +141,49 @@ impl Backend {
         parts.join(" ")
     }
 
-    async fn global_definition(&self, name: &str) -> Option<Location> {
-        let g = self.docs.read().await;
-        for (uri, text) in g.iter() {
-            let idx = Self::symbol_index(text);
-            if let Some((s, e)) = idx.first_definition(name) {
-                let ((sl, sc), (el, ec)) = utf16::byte_range_to_lsp_range(text, s, e);
-                return Some(Location {
-                    uri: uri.clone(),
-                    range: Range {
-                        start: Position {
-                            line: sl,
-                            character: sc,
-                        },
-                        end: Position {
-                            line: el,
-                            character: ec,
-                        },
-                    },
-                });
+    /// Resolve `name` across `docs` (already in resolution order) with the shared definition rule.
+    /// Returns `(definition, other occurrences)` as locations.
+    fn resolve_in(docs: &[(Url, String)], name: &str) -> (Option<Location>, Vec<Location>) {
+        let per_doc: Vec<Vec<names::Occurrence>> = docs
+            .iter()
+            .map(|(_, text)| {
+                let tree = gram_data::parse(text);
+                names::occurrences(tree.root_node(), text.as_bytes())
+            })
+            .collect();
+        let mut flat: Vec<&names::Occurrence> = Vec::new();
+        let mut origin: Vec<usize> = Vec::new();
+        for (d, occs) in per_doc.iter().enumerate() {
+            for o in occs {
+                flat.push(o);
+                origin.push(d);
             }
         }
-        None
-    }
-
-    async fn all_references(&self, name: &str) -> Vec<Location> {
-        let g = self.docs.read().await;
-        let mut out = Vec::new();
-        for (uri, text) in g.iter() {
-            let idx = Self::symbol_index(text);
-            for (s, e) in idx.all_references(name) {
-                let ((sl, sc), (el, ec)) = utf16::byte_range_to_lsp_range(text, s, e);
-                out.push(Location {
-                    uri: uri.clone(),
-                    range: Range {
-                        start: Position {
-                            line: sl,
-                            character: sc,
-                        },
-                        end: Position {
-                            line: el,
-                            character: ec,
-                        },
+        let assignment = names::assign(&flat);
+        let loc = |i: usize| {
+            let (uri, text) = &docs[origin[i]];
+            let ((sl, sc), (el, ec)) =
+                utf16::byte_range_to_lsp_range(text, flat[i].start, flat[i].end);
+            Location {
+                uri: uri.clone(),
+                range: Range {
+                    start: Position {
+                        line: sl,
+                        character: sc,
                     },
-                });
+                    end: Position {
+                        line: el,
+                        character: ec,
+                    },
+                },
             }
-        }
-        out
+        };
+        let def = assignment.definitions.get(name).copied();
+        let others = (0..flat.len())
+            .filter(|&i| flat[i].name == name && Some(i) != def)
+            .map(loc)
+            .collect();
+        (def.map(loc), others)
     }
 }
 
@@ -249,8 +322,9 @@ impl LanguageServer for Backend {
         let Some(name) = name else {
             return Ok(None);
         };
-        let loc = self.global_definition(name).await;
-        Ok(loc.map(GotoDefinitionResponse::Scalar))
+        let docs = self.scope_docs(&uri).await;
+        let (def, _) = Self::resolve_in(&docs, name);
+        Ok(def.map(GotoDefinitionResponse::Scalar))
     }
 
     async fn references(&self, p: ReferenceParams) -> Result<Option<Vec<Location>>> {
@@ -271,24 +345,10 @@ impl LanguageServer for Backend {
         let Some(name) = name else {
             return Ok(None);
         };
-        let mut locs = self.all_references(name).await;
+        let docs = self.scope_docs(&uri).await;
+        let (def, mut locs) = Self::resolve_in(&docs, name);
         if p.context.include_declaration {
-            if let Some((s, e)) = idx.first_definition(name) {
-                let ((sl, sc), (el, ec)) = utf16::byte_range_to_lsp_range(&text, s, e);
-                locs.push(Location {
-                    uri: uri.clone(),
-                    range: Range {
-                        start: Position {
-                            line: sl,
-                            character: sc,
-                        },
-                        end: Position {
-                            line: el,
-                            character: ec,
-                        },
-                    },
-                });
-            }
+            locs.extend(def);
         }
         Ok(Some(locs))
     }

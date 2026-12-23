@@ -111,13 +111,13 @@ module.exports = grammar({
         $.string_literal,
       ),
 
-    array: ($) => seq("[", commaSep($._scalar_value), "]"),
+    array: ($) => seq("[", commaSepTrailing($._scalar_value), "]"),
 
     labels: ($) => repeat1($._label),
 
     _label: ($) => seq(choice(":", "::"), choice($.symbol, $.quoted_name)),
 
-    record: ($) => seq("{", commaSep($.record_property), "}"),
+    record: ($) => seq("{", commaSepTrailing($.record_property), "}"),
 
     record_property: ($) =>
       seq(
@@ -126,7 +126,7 @@ module.exports = grammar({
         field("value", $._value),
       ),
 
-    map: ($) => seq("{", commaSep($.map_entry), "}"),
+    map: ($) => seq("{", commaSepTrailing($.map_entry), "}"),
 
     map_entry: ($) =>
       seq(
@@ -459,4 +459,17 @@ function colonSep1(rule) {
  */
 function ruleSep1(rule, separator) {
   return seq(rule, repeat(seq(separator, rule)));
+}
+
+/**
+ * Like commaSep, but accepts one optional trailing comma after the last item.
+ * An empty list, a lone comma, and doubled commas remain invalid.
+ *
+ * @param {RuleOrLiteral} rule
+ *
+ * @return {ChoiceRule}
+ *
+ */
+function commaSepTrailing(rule) {
+  return optional(seq(commaSep1(rule), optional(",")));
 }

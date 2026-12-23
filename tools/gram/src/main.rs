@@ -1,16 +1,18 @@
 use clap::{Parser, Subcommand};
 
 mod analyze;
+mod config;
 mod dispatch;
-mod elements;
 mod extension;
 mod lint;
+pub mod names;
 mod parse;
 mod record_keys;
 mod skill;
 mod tagged_strings;
-mod top_level;
+mod trailing_commas;
 pub mod utf16;
+mod workspace;
 
 #[derive(Parser)]
 #[command(name = "gram", version = env!("CARGO_PKG_VERSION"), about = "Unified gram CLI")]

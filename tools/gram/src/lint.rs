@@ -1,10 +1,12 @@
 use ariadne::{sources, Color, Label, Report, ReportKind};
 use clap::Args;
 use std::io::{self, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 use crate::analyze;
+use crate::config::{Config, Scope};
+use crate::workspace;
 use gram_diagnostics::{FileResult, LintResult};
 
 #[derive(Args)]
@@ -35,6 +37,8 @@ struct SourceResult {
     path: String,
     source: String,
     diags: Vec<analyze::Diagnostic>,
+    /// Warnings fail the run for this file (CLI `--strict` or its governing `.gramrc`).
+    strict: bool,
 }
 
 pub fn run(args: LintArgs) -> i32 {
@@ -45,10 +49,16 @@ pub fn run(args: LintArgs) -> i32 {
     let mut results: Vec<SourceResult> = Vec::new();
 
     if let Some(expr) = &args.expression {
-        results.push(analyze_path(expr.clone(), "-e".to_string()));
+        let mut r = analyze_path(expr.clone(), "-e".to_string());
+        r.strict = args.strict;
+        results.push(r);
     } else if args.paths.is_empty() {
         match read_stdin() {
-            Ok(src) => results.push(analyze_path(src, "-".to_string())),
+            Ok(src) => {
+                let mut r = analyze_path(src, "-".to_string());
+                r.strict = args.strict;
+                results.push(r);
+            }
             Err(e) => {
                 eprintln!("error reading stdin: {e}");
                 return 2;
@@ -56,35 +66,13 @@ pub fn run(args: LintArgs) -> i32 {
         }
     } else {
         for path in &args.paths {
-            if path.is_dir() {
-                let mut found = false;
-                for entry in WalkDir::new(path)
-                    .into_iter()
-                    .filter_map(|e| e.ok())
-                    .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("gram"))
-                {
-                    found = true;
-                    match std::fs::read_to_string(entry.path()) {
-                        Ok(src) => {
-                            results.push(analyze_path(src, entry.path().display().to_string()))
-                        }
-                        Err(e) => {
-                            eprintln!("{}: {e}", entry.path().display());
-                            return 2;
-                        }
-                    }
-                }
-                if !found {
-                    eprintln!("note: no .gram files found in {}", path.display());
-                }
+            let ok = if path.is_dir() {
+                lint_dir(path, &args, &mut results)
             } else {
-                match std::fs::read_to_string(path) {
-                    Ok(src) => results.push(analyze_path(src, path.display().to_string())),
-                    Err(e) => {
-                        eprintln!("{}: {e}", path.display());
-                        return 2;
-                    }
-                }
+                lint_file_path(path, &args, &mut results)
+            };
+            if let Err(code) = ok {
+                return code;
             }
         }
     }
@@ -94,10 +82,11 @@ pub fn run(args: LintArgs) -> i32 {
             .iter()
             .any(|d| matches!(d.severity, analyze::DiagnosticSeverity::Error))
     });
-    let has_warnings = results.iter().any(|r| {
-        r.diags
-            .iter()
-            .any(|d| matches!(d.severity, analyze::DiagnosticSeverity::Warning))
+    let strict_warnings = results.iter().any(|r| {
+        r.strict
+            && r.diags
+                .iter()
+                .any(|d| matches!(d.severity, analyze::DiagnosticSeverity::Warning))
     });
 
     if args.json {
@@ -117,7 +106,7 @@ pub fn run(args: LintArgs) -> i32 {
         print_pretty(&results);
     }
 
-    if has_errors || (args.strict && has_warnings) {
+    if has_errors || strict_warnings {
         1
     } else {
         0
@@ -130,7 +119,113 @@ fn analyze_path(source: String, path: String) -> SourceResult {
         path,
         source,
         diags,
+        strict: false,
     }
+}
+
+/// Find the `.gramrc` governing `start`, printing a fatal config error and any config warnings.
+/// `Err(2)` means a fatal config error.
+fn load_config(start: &Path) -> Result<Option<(PathBuf, Config)>, i32> {
+    match Config::discover(start) {
+        Ok(Some((path, cfg))) => {
+            for (line, col, msg) in &cfg.warnings {
+                eprintln!("{}:{line}:{col}: warning: {msg}", path.display());
+            }
+            Ok(Some((path, cfg)))
+        }
+        Ok(None) => Ok(None),
+        Err(e) => {
+            eprintln!("error: {e}");
+            Err(2)
+        }
+    }
+}
+
+fn read(path: &Path) -> Result<String, i32> {
+    std::fs::read_to_string(path).map_err(|e| {
+        eprintln!("{}: {e}", path.display());
+        2
+    })
+}
+
+fn gram_files_under(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = WalkDir::new(dir)
+        .into_iter()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("gram"))
+        .map(|e| e.into_path())
+        .collect();
+    files.sort_by(|a, b| {
+        a.as_os_str()
+            .as_encoded_bytes()
+            .cmp(b.as_os_str().as_encoded_bytes())
+    });
+    files
+}
+
+/// An individually listed file is independent data: it is resolved on its own.
+fn lint_file_path(path: &Path, args: &LintArgs, out: &mut Vec<SourceResult>) -> Result<(), i32> {
+    let cfg = load_config(path)?.map(|(_, c)| c).unwrap_or_default();
+    let mut r = analyze_path(read(path)?, path.display().to_string());
+    r.strict = args.strict || cfg.strict;
+    out.push(r);
+    Ok(())
+}
+
+/// A directory is a composite. In `file` scope each file is still resolved alone; in `workspace`
+/// scope every `.gram` file under the governing `.gramrc` directory is resolved together, and the
+/// files under `dir` are reported.
+fn lint_dir(dir: &Path, args: &LintArgs, out: &mut Vec<SourceResult>) -> Result<(), i32> {
+    let governing = load_config(dir)?;
+    let cfg = governing
+        .as_ref()
+        .map(|(_, c)| c.clone())
+        .unwrap_or_default();
+    let strict = args.strict || cfg.strict;
+    let targets = gram_files_under(dir);
+    if targets.is_empty() {
+        eprintln!("note: no .gram files found in {}", dir.display());
+        return Ok(());
+    }
+
+    if cfg.scope == Scope::Workspace {
+        let root = governing
+            .as_ref()
+            .and_then(|(p, _)| p.parent().map(Path::to_path_buf))
+            .expect("workspace scope comes from a .gramrc");
+        let members = gram_files_under(&root);
+        let mut inputs = Vec::new();
+        for m in &members {
+            let rel = m
+                .strip_prefix(&root)
+                .unwrap_or(m)
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            inputs.push((rel, read(m)?));
+        }
+        let diags = workspace::analyze_workspace(&inputs);
+        let canon = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+        for ((m, (_, source)), diags) in members.into_iter().zip(inputs).zip(diags) {
+            let under = std::fs::canonicalize(&m).is_ok_and(|c| c.starts_with(&canon));
+            if under {
+                out.push(SourceResult {
+                    path: m.display().to_string(),
+                    source,
+                    diags,
+                    strict,
+                });
+            }
+        }
+    } else {
+        for f in targets {
+            let mut r = analyze_path(read(&f)?, f.display().to_string());
+            r.strict = strict;
+            out.push(r);
+        }
+    }
+    Ok(())
 }
 
 fn to_file_result(r: &SourceResult) -> FileResult {

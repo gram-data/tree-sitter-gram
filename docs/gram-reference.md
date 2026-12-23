@@ -367,6 +367,9 @@ scalar or an array of scalars. Only `:` is permitted as separator.
 { tags: ["graph", "data"], counts: [1, 2, 3] }
 ```
 
+A record, map or array may end with one trailing comma (`{ a: 1, }`, `[1, 2,]`). `gram lint`
+reports it as a `trailing-comma` warning, which `--strict` turns into a failure.
+
 An array may be empty: `{ tags: [] }` is valid. (At the top level, `[]` is still an
 empty `subject_pattern`; arrays only occur in value positions.)
 
@@ -418,14 +421,22 @@ parser-enforced meaning.
 
 ### 8.1 Definitions vs. References
 
-| Context | Behavior |
-|---|---|
-| `[id]`, `[id:Label]`, `[id \| ...]`, etc. | **Defines** pattern with that identity |
-| Bare `id` inside `[v \| ...]` elements | **References** a pattern by identity |
-| `(n)` in path notation — first occurrence | **Defines** pattern `n` |
-| `(n)` in path notation — subsequent occurrence | **References** existing pattern `n` |
+gram has one element type, the pattern. Nodes, subject patterns, relationships and `@@`
+annotations are syntax over it, so a file has **one name space**.
 
-Each identified pattern may only be defined once within a file.
+| Written | Meaning |
+|---|---|
+| `(n)`, `[n]`, `-[n]->`, `@@n` | **Delimited** occurrence of `n`: may define it |
+| `(n:Label)`, `(n {k: 1})`, `[n \| (a), (b)]`, `-[n:T]->`, `@@n:Label` | **Qualified** occurrence: has labels, a record, or an element list |
+| Bare `n` inside `[v \| ...]` elements | **Reference**; never defines |
+| `()`, `[]`, `-->` | Anonymous: distinct patterns with no name |
+
+The **definition** of a name is its first qualified occurrence, or, if none is qualified, its first
+delimited occurrence. Every other occurrence is a reference. A second qualified occurrence of the
+same name is an error (`duplicate-element`). A bare reference whose name is defined nowhere in
+scope is reported as `unresolved-reference` (a warning).
+
+Names compare as strings: `a` and `` `a` `` are the same name, and so are `(1)` and `` (`1`) ``.
 
 ### 8.2 Immutability
 
@@ -464,6 +475,26 @@ top-level patterns has not been declared. Two options exist:
 - **Option A:** A bare `Vec<Pattern>`, with the header record discarded or returned separately.
 - **Option B:** A root wrapper `Pattern<Subject>` with an implicit label such as `Gram.Root`,
   wrapping all top-level patterns as elements.
+
+### 8.7 Scope and `.gramrc`
+
+By default each file resolves names on its own. A `.gramrc` file is a single top-level record
+that sets policy for its directory tree (the nearest one up the tree applies; nothing is merged):
+
+```gram
+{ scope: "workspace", strict: true }
+```
+
+| Key | Values | Default |
+|---|---|---|
+| `scope` | `"file"`, `"workspace"` | `"file"` |
+| `strict` | `true`, `false` | `false` |
+
+With `scope: "workspace"`, `gram lint <directory>` resolves names across all `.gram` files under
+the `.gramrc` directory, ordered by relative path, as one composite. Files listed individually on
+the command line are always independent. `.gramrc` is strict: an unknown key, a wrong value, a
+duplicate key or a syntax error is fatal (exit code 2). A `.gramrc` is never linted as data by a
+directory walk, but is linted if named explicitly.
 
 ---
 

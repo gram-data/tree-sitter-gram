@@ -161,7 +161,10 @@ fn tempfile_valid_content() {
 }
 
 fn lint_rules(expr: &str) -> Vec<String> {
-    let out = gram().args(["lint", "--json", "-e", expr]).output().unwrap();
+    let out = gram()
+        .args(["lint", "--json", "-e", expr])
+        .output()
+        .unwrap();
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     v["files"][0]["diagnostics"]
         .as_array()
@@ -178,7 +181,10 @@ fn adjacent_tagged_strings_have_no_gap_warning() {
         "(n {a: ```md\nx\n```})",
         "(n {a: ```md  \nx\n```})",
     ] {
-        assert!(lint_rules(expr).is_empty(), "unexpected diagnostics for {expr:?}");
+        assert!(
+            lint_rules(expr).is_empty(),
+            "unexpected diagnostics for {expr:?}"
+        );
     }
 }
 
@@ -203,5 +209,102 @@ fn loose_tagged_strings_warn() {
 fn tagged_string_gap_is_a_warning_not_an_error() {
     let expr = "(n {a: md `y`})";
     gram().args(["lint", "-e", expr]).assert().success();
-    gram().args(["lint", "--strict", "-e", expr]).assert().code(1);
+    gram()
+        .args(["lint", "--strict", "-e", expr])
+        .assert()
+        .code(1);
+}
+
+#[test]
+fn trailing_comma_warns_in_records_maps_and_arrays() {
+    for expr in [
+        "(n {a: 1,})",
+        "(n {a: 1, b: 2, })",
+        "(n {a: [1, 2,]})",
+        "(n {m: {k: 1,}})",
+        "(n {a: 1, // note\n})",
+    ] {
+        assert_eq!(
+            lint_rules(expr),
+            vec!["trailing-comma"],
+            "expected one trailing-comma for {expr:?}"
+        );
+    }
+}
+
+#[test]
+fn no_trailing_comma_no_warning() {
+    for expr in [
+        "(n {a: 1})",
+        "(n {a: 1, b: 2})",
+        "(n {a: [1, 2]})",
+        "(n {})",
+        "(n {a: []})",
+    ] {
+        assert!(
+            lint_rules(expr).is_empty(),
+            "unexpected diagnostics for {expr:?}"
+        );
+    }
+}
+
+#[test]
+fn trailing_comma_is_a_warning_not_an_error() {
+    let expr = "(n {a: 1,})";
+    gram().args(["lint", "-e", expr]).assert().success();
+    gram()
+        .args(["lint", "--strict", "-e", expr])
+        .assert()
+        .code(1);
+}
+
+fn lint_expr(expr: &str) -> assert_cmd::assert::Assert {
+    gram().args(["lint", "-e", expr]).assert()
+}
+
+#[test]
+fn duplicate_across_nesting_is_an_error_with_location() {
+    lint_expr("(a:Person)\n[s | (a:Employee)]\n")
+        .code(1)
+        .stderr(predicate::str::contains(
+            "duplicate definition of `a` (first defined at 1:2)",
+        ));
+}
+
+#[test]
+fn duplicate_relationship_name_is_an_error() {
+    lint_expr("(a)-[r:KNOWS]->(b)\n(c)-[r:LIKES]->(d)\n")
+        .code(1)
+        .stderr(predicate::str::contains("duplicate definition of `r`"));
+}
+
+#[test]
+fn integer_and_backtick_names_are_the_same_name() {
+    lint_expr("(1:X)\n(`1`:Y)\n")
+        .code(1)
+        .stderr(predicate::str::contains("duplicate definition of `1`"));
+}
+
+#[test]
+fn bare_node_then_qualified_is_not_a_duplicate() {
+    lint_expr("(a)\n(a:Person)\n(a)\n").success();
+}
+
+#[test]
+fn unresolved_reference_is_a_warning() {
+    let expr = "[s | a, b]\n(a:Person)\n";
+    lint_expr(expr)
+        .success()
+        .stderr(predicate::str::contains("unresolved reference `b`"));
+    gram()
+        .args(["lint", "--strict", "-e", expr])
+        .assert()
+        .code(1);
+}
+
+#[test]
+fn resolved_reference_is_clean() {
+    lint_expr("[s | a]\n(a)\n")
+        .success()
+        .stderr(predicate::str::is_empty());
 }
