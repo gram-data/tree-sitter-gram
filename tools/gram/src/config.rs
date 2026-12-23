@@ -182,7 +182,11 @@ impl Config {
         let start = if start.is_dir() {
             start.to_path_buf()
         } else {
-            start.parent().map(Path::to_path_buf).unwrap_or_default()
+            match start.parent() {
+                // A bare file name such as `b.gram` has an empty parent: that is the current directory.
+                Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+                _ => PathBuf::from("."),
+            }
         };
         let start = std::fs::canonicalize(&start).unwrap_or(start);
         for dir in start.ancestors() {

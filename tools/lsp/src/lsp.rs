@@ -100,7 +100,7 @@ impl Backend {
                         (rel, t.clone())
                     })
                     .collect();
-                let all = lint_workspace(&files, &opts);
+                let all = lint_workspace(&files);
                 for ((u, _), diags) in docs.iter().zip(all) {
                     let items: Vec<Diagnostic> = diags.iter().map(to_lsp_diagnostic).collect();
                     self.client
@@ -264,7 +264,29 @@ impl LanguageServer for Backend {
     }
 
     async fn did_close(&self, p: DidCloseTextDocumentParams) {
-        self.docs.write().await.remove(&p.text_document.uri);
+        let uri = p.text_document.uri;
+        // A closed document is still part of the workspace on disk: fall back to the saved text,
+        // and drop it only if it is gone.
+        let on_disk = uri
+            .to_file_path()
+            .ok()
+            .and_then(|path| std::fs::read_to_string(path).ok());
+        {
+            let mut g = self.docs.write().await;
+            match on_disk {
+                Some(text) => {
+                    g.insert(uri.clone(), text);
+                }
+                None => {
+                    g.remove(&uri);
+                }
+            }
+        }
+        // Other files may have resolved through this one; republish them.
+        match self.scope_docs(&uri).await.first() {
+            Some((u, _)) => self.publish_diagnostics(u.clone()).await,
+            None => self.client.publish_diagnostics(uri, vec![], None).await,
+        }
     }
 
     async fn hover(&self, p: HoverParams) -> Result<Option<Hover>> {

@@ -78,12 +78,17 @@ fn workspace_bare_definitions_go_to_the_first_sorted_file() {
         ("a.gram", "(a)\n"),
         ("c.gram", "[s | a]\n"),
     ]);
-    gram()
+    let out = gram()
         .args(["lint", "--json"])
         .arg(d.path())
         .assert()
-        .success()
-        .stdout(predicate::str::contains("\"rule\"").not());
+        .success();
+    let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    let files = v["files"].as_array().unwrap();
+    assert_eq!(files.len(), 3);
+    for f in files {
+        assert!(f["diagnostics"].as_array().unwrap().is_empty(), "{f}");
+    }
 }
 
 #[test]
@@ -160,4 +165,29 @@ fn explicit_non_gram_file_is_linted_as_gram() {
         .arg(d.path().join("notes.txt"))
         .assert()
         .code(1);
+}
+
+#[test]
+fn file_scope_walk_applies_each_files_nearest_gramrc() {
+    let d = tree(&[
+        (".gramrc", "{ strict: false }"),
+        ("sub/.gramrc", "{ strict: true }"),
+        ("sub/a.gram", REF),
+    ]);
+    gram().arg("lint").arg(d.path()).assert().code(1);
+}
+
+#[test]
+fn workspace_subdirectory_lint_notes_errors_hidden_outside_it() {
+    let d = tree(&[
+        (".gramrc", "{ scope: workspace }"),
+        ("bad.gram", "(a"),
+        ("sub/ok.gram", "(b:X)\n"),
+    ]);
+    gram()
+        .arg("lint")
+        .arg(d.path().join("sub"))
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("1 other file(s) in the workspace"));
 }

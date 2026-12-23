@@ -143,7 +143,7 @@ Inputs are grouped before linting:
 
 ### D7. Compatibility (FR-021, FR-022)
 
-Adding a field to `LintOptions` would break callers that build it with a struct literal, so it is **not** changed: `LintOptions { strict }` and `lint_source` / `lint_file` keep their signatures and stay per-file. Scope and config are new API alongside it: `Config` (with `Default`), `Scope`, `lint_workspace(files, &Config)`, and `Config::discover`. See [contracts/library-api.md](contracts/library-api.md). Release notes list: stricter duplicate scope (whole file, relationships, arrow subjects, annotations, normalized names), the `unresolved-reference` warning, and the LSP no longer resolving across files by default.
+Adding a field to `LintOptions` would break callers that build it with a struct literal, so it is **not** changed: `LintOptions { strict }` and `lint_source` / `lint_file` keep their signatures and stay per-file. Scope and config are new API alongside it: `Config` (with `Default`), `Scope`, `lint_workspace(files)`, and `Config::discover`. See [contracts/library-api.md](contracts/library-api.md). Release notes list: stricter duplicate scope (whole file, relationships, arrow subjects, annotations, normalized names), the `unresolved-reference` warning, and the LSP no longer resolving across files by default.
 
 ## Implementation Order
 

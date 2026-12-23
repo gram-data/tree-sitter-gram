@@ -327,3 +327,23 @@ fn invalid_gramrc_is_reported_and_defaults_apply() {
     }
     assert!(saw_message);
 }
+
+#[test]
+fn closing_a_document_keeps_it_in_the_workspace() {
+    let (d, a, b) = project(Some("{ scope: workspace }"));
+    let mut c = Client::start_in(d.path());
+    c.open_at(&a, "(a:Person)\n");
+    c.open_at(&b, "[s | a]\n");
+    c.notify("textDocument/didClose", json!({"textDocument": {"uri": a}}));
+    let r = definition(&mut c, &b, 0, 5);
+    assert_eq!(r["uri"], a, "{r:?}");
+    // And b is still clean after the close republished diagnostics.
+    c.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": b, "version": 2},
+            "contentChanges": [{"text": "[s | a]\n"}]
+        }),
+    );
+    assert!(c.diagnostics_for(&b).is_empty());
+}

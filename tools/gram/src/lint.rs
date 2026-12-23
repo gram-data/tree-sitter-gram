@@ -195,6 +195,8 @@ fn lint_dir(dir: &Path, args: &LintArgs, out: &mut Vec<SourceResult>) -> Result<
             .expect("workspace scope comes from a .gramrc");
         let members = gram_files_under(&root);
         let mut inputs = Vec::new();
+        let canon = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+        let under_dir = |m: &Path| std::fs::canonicalize(m).is_ok_and(|c| c.starts_with(&canon));
         for m in &members {
             let rel = m
                 .strip_prefix(&root)
@@ -203,26 +205,44 @@ fn lint_dir(dir: &Path, args: &LintArgs, out: &mut Vec<SourceResult>) -> Result<
                 .map(|c| c.as_os_str().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
                 .join("/");
-            inputs.push((rel, read(m)?));
+            // A file outside `dir` only contributes names; if it is unreadable, say so and go on.
+            let source = if under_dir(m) {
+                read(m)?
+            } else {
+                std::fs::read_to_string(m).unwrap_or_else(|e| {
+                    eprintln!("note: {}: {e} (skipped for name resolution)", m.display());
+                    String::new()
+                })
+            };
+            inputs.push((rel, source));
         }
         let diags = workspace::analyze_workspace(&inputs);
-        let canon = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+        let mut hidden = 0usize;
         for ((m, (_, source)), diags) in members.into_iter().zip(inputs).zip(diags) {
-            let under = std::fs::canonicalize(&m).is_ok_and(|c| c.starts_with(&canon));
-            if under {
+            if under_dir(&m) {
                 out.push(SourceResult {
                     path: m.display().to_string(),
                     source,
                     diags,
                     strict,
                 });
+            } else if diags
+                .iter()
+                .any(|d| matches!(d.severity, analyze::DiagnosticSeverity::Error))
+            {
+                hidden += 1;
             }
         }
+        if hidden > 0 {
+            eprintln!(
+                "note: {hidden} other file(s) in the workspace at {} have errors; lint that directory to see them",
+                root.display()
+            );
+        }
     } else {
+        // File scope: each file answers to its own nearest `.gramrc`.
         for f in targets {
-            let mut r = analyze_path(read(&f)?, f.display().to_string());
-            r.strict = strict;
-            out.push(r);
+            lint_file_path(&f, args, out)?;
         }
     }
     Ok(())

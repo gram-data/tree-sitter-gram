@@ -16,7 +16,7 @@ impl Config {
 
 pub mod lint {
     /// Resolves names across `files` (paths relative to the config directory).
-    pub fn lint_workspace(files: &[(String, String)], opts: &LintOptions) -> Vec<(String, Vec<Diagnostic>)>;
+    pub fn lint_workspace(files: &[(String, String)]) -> Vec<Vec<Diagnostic>>;
 }
 ```
 

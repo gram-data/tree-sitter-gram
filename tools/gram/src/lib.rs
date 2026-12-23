@@ -33,7 +33,8 @@ pub mod lint {
 
     /// Lint `files` (`(relative_path, source)`) as one workspace: names resolve across files, which
     /// are ordered by relative path (bytewise). Returns diagnostics per file, in input order.
-    pub fn lint_workspace(files: &[(String, String)], _opts: &LintOptions) -> Vec<Vec<Diagnostic>> {
+    /// Strictness only affects exit codes, so it is not a parameter here.
+    pub fn lint_workspace(files: &[(String, String)]) -> Vec<Vec<Diagnostic>> {
         crate::workspace::analyze_workspace(files)
             .iter()
             .zip(files)

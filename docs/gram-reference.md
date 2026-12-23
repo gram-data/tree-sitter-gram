@@ -479,7 +479,7 @@ top-level patterns has not been declared. Two options exist:
 ### 8.7 Scope and `.gramrc`
 
 By default each file resolves names on its own. A `.gramrc` file is a single top-level record
-that sets policy for its directory tree (the nearest one up the tree applies; nothing is merged):
+that sets policy for its directory tree (the nearest one up the tree applies to each file; nothing is merged):
 
 ```gram
 { scope: "workspace", strict: true }
@@ -491,7 +491,7 @@ that sets policy for its directory tree (the nearest one up the tree applies; no
 | `strict` | `true`, `false` | `false` |
 
 With `scope: "workspace"`, `gram lint <directory>` resolves names across all `.gram` files under
-the `.gramrc` directory, ordered by relative path, as one composite. Files listed individually on
+the `.gramrc` directory, ordered by relative path, as one composite. Whether a directory is a workspace is decided by the `.gramrc` that governs the directory you pass; in file scope every file inside it answers to its own nearest `.gramrc` (for `strict`). Files listed individually on
 the command line are always independent. `.gramrc` is strict: an unknown key, a wrong value, a
 duplicate key or a syntax error is fatal (exit code 2). A `.gramrc` is never linted as data by a
 directory walk, but is linted if named explicitly.
