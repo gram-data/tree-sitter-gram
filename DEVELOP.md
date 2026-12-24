@@ -84,7 +84,7 @@ Build steps live in the reusable **Build** workflow (`.github/workflows/build.ym
 
 ## Releasing to npm, PyPI, and crates.io
 
-Merging to the default branch **does not** publish anything. When you **push a `v*` version tag** to GitHub, **Publish** (`.github/workflows/publish.yml`) runs on that tag: npm (`@gram-data/tree-sitter-gram`), PyPI (`tree-sitter-gram`), and crates.io (`tree-sitter-gram`, `gram-lsp`, `gram`). The same tag also runs **Release** if you keep that workflow. npm and PyPI use trusted publishing (OIDC; no tokens, configured on the registries for workflow `publish.yml` with environments `npm` and `pypi`). crates.io still needs the `CARGO_REGISTRY_TOKEN` secret.
+Merging to the default branch **does not** publish anything. When you **push a `v*` version tag** to GitHub, **Publish** (`.github/workflows/publish.yml`) runs on that tag: npm (`@gram-data/tree-sitter-gram`), PyPI (`tree-sitter-gram`), and crates.io (`tree-sitter-gram`, `gram-lsp`, `gram`). The same tag also runs **Release** if you keep that workflow. All three registries use trusted publishing (OIDC; no stored tokens): each is configured on the registry for workflow `publish.yml` with GitHub environments `npm`, `pypi` and `crates` (crates.io has one trusted publisher per crate: `tree-sitter-gram`, `gram-diagnostics`, `gram-data`, `gram-lsp`). A new crate's first publish must still use an API token.
 
 1. Bump the version everywhere with the release script (it needs `npm ci` first, and uses the repo-pinned `tree-sitter` CLI):
    ```bash
