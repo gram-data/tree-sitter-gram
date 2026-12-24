@@ -152,12 +152,12 @@ label_separator = ":" | "::" ;
    The double-colon separator "::" is permitted on record_property
    but not map_entry, providing a visual cue for the distinction. *)
 
-record          = "{", [ record_property, { ",", record_property } ], "}" ;
+record          = "{", [ record_property, { ",", record_property }, [ "," ] ], "}" ;
 
 record_property = key_name, label_separator, value ;
                   (* label_separator allows ":" or "::" *)
 
-map             = "{", [ map_entry, { ",", map_entry } ], "}" ;
+map             = "{", [ map_entry, { ",", map_entry }, [ "," ] ], "}" ;
 
 map_entry       = key_name, ":", ( scalar_value | array ) ;
                   (* map entries are always ":" only; values are scalar or an array of scalars *)
@@ -231,8 +231,10 @@ scalar_value = range
              ;
 
 (* array is an ordered, possibly empty, sequence of scalars.
-   [] is a valid array in a value position: { tags: [] }. *)
-array        = "[", [ scalar_value, { ",", scalar_value } ], "]" ;
+   [] is a valid array in a value position: { tags: [] }.
+   Record, map and array each accept one optional trailing comma after the
+   last item ({ a: 1, }); `gram lint` reports it as a `trailing-comma` warning. *)
+array        = "[", [ scalar_value, { ",", scalar_value }, [ "," ] ], "]" ;
 
 
 (* ------------------------------------------------------------

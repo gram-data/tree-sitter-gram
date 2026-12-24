@@ -103,3 +103,34 @@ Bare [] at top level is still an empty subject pattern
 
 (gram_pattern
   (subject_pattern))
+
+==================
+Array: trailing comma
+==================
+
+{ a: [1, 2, ] }
+
+---
+
+(gram_pattern (record (record_property
+    (symbol)
+    (array (integer) (integer))
+)))
+
+==================
+Array: a lone comma is not ok
+:error
+==================
+
+{ a: [,] }
+
+---
+
+==================
+Array: doubled trailing comma is not ok
+:error
+==================
+
+{ a: [1,,] }
+
+---

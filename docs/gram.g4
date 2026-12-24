@@ -207,7 +207,7 @@ labelSeparator
 // ------------------------------------------------------------
 
 record
-    : '{' ( recordProperty ( ',' recordProperty )* )? '}'
+    : '{' ( recordProperty ( ',' recordProperty )* ','? )? '}'
     ;
 
 recordProperty
@@ -215,7 +215,7 @@ recordProperty
     ;
 
 map
-    : '{' ( mapEntry ( ',' mapEntry )* )? '}'
+    : '{' ( mapEntry ( ',' mapEntry )* ','? )? '}'
     ;
 
 mapEntry
@@ -301,7 +301,7 @@ scalarValue
 
 // array may be empty: [] is a valid array in a value position
 array
-    : '[' ( scalarValue ( ',' scalarValue )* )? ']'
+    : '[' ( scalarValue ( ',' scalarValue )* ','? )? ']'
     ;
 
 

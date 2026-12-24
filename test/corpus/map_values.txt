@@ -206,3 +206,24 @@ Map values may not contain nested arrays
 })
 
 ---
+
+==================
+Map: trailing comma
+==================
+
+({ m: { k: [1,], j: 2, } })
+
+---
+
+(gram_pattern
+  (node_pattern
+    record: (record
+      (record_property
+        key: (symbol)
+        value: (map
+          (map_entry
+            key: (symbol)
+            value: (array (integer)))
+          (map_entry
+            key: (symbol)
+            value: (integer)))))))

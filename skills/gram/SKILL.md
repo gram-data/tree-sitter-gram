@@ -126,6 +126,17 @@ gram check --strict file.gram         # warnings treated as errors
 
 Exit codes: `0` = no errors, `1` = errors found, `2` = tool/IO error.
 
+### Name resolution and `.gramrc`
+
+`gram lint` resolves names per file. A name is defined by its first *qualified* occurrence
+(labels, a record, or an element list), else its first delimited one (`(a)`, `[a]`, `-[a]->`).
+A second qualified occurrence is a `duplicate-element` error. A bare reference such as `b` in
+`[s | b]` with no definition is an `unresolved-reference` warning. `(1)` and `` (`1`) `` are the same name.
+
+A `.gramrc` file (one top-level record, nearest ancestor wins) sets `scope` (`"file"` or
+`"workspace"`) and `strict` (`true` or `false`). In workspace scope a directory argument resolves as one
+composite; individually listed files stay independent. An invalid `.gramrc` is fatal (exit 2).
+
 ## Quick Examples
 
 **Graph (nodes + relationships)**:

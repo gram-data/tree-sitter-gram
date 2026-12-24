@@ -102,3 +102,43 @@ Record property may not us greater than operator
 ---
 
 
+
+==================
+Record: trailing comma after one property
+==================
+
+{ n: 1, }
+
+---
+
+(gram_pattern (record (record_property (symbol) (integer))))
+
+==================
+Record: trailing comma after several properties
+==================
+
+{ a: 1, b: 2, }
+
+---
+
+(gram_pattern (record
+  (record_property (symbol) (integer))
+  (record_property (symbol) (integer))))
+
+==================
+Record: a lone comma is not ok
+:error
+==================
+
+{ , }
+
+---
+
+==================
+Record: doubled trailing comma is not ok
+:error
+==================
+
+{ a: 1,, }
+
+---
