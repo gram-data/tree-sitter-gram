@@ -64,7 +64,7 @@
 - [x] T030 [P] Update `skills/gram/SKILL.md`: `.gramrc`, scope, `unresolved-reference`, directory-vs-files rule (constitution IV)
 - [x] T031 [P] Fix the stale skill path in `.specify/memory/constitution.md` principle IV (`tools/gram/skill/gram.md` to `skills/gram/SKILL.md`) and bump its version
 - [x] T032 Run every scenario in `quickstart.md` and fix discrepancies
-- [ ] T033 Release notes listing the FR-022 behavior changes; run `./scripts/prepare-release.sh` only when the user asks to release
+- [x] T033 Release notes (release-notes.md) listing the FR-022 behavior changes; release itself: run `./scripts/prepare-release.sh` only when the user asks to release
 
 ## Dependencies
 
