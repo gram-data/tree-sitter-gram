@@ -84,7 +84,7 @@ Build steps live in the reusable **Build** workflow (`.github/workflows/build.ym
 
 ## Releasing to npm, PyPI, and crates.io
 
-Merging to the default branch **does not** publish anything. When you **push a `v*` version tag** to GitHub, **Publish** (`.github/workflows/publish.yml`) runs on that tag: npm (`@gram-data/tree-sitter-gram`), PyPI (`tree-sitter-gram`), and crates.io (`tree-sitter-gram`, `gram-lsp`, `gram`). The same tag also runs **Release** if you keep that workflow. You need the usual repo secrets (`NPM_TOKEN`, `PYPI_API_TOKEN`, `CARGO_REGISTRY_TOKEN`).
+Merging to the default branch **does not** publish anything. When you **push a `v*` version tag** to GitHub, **Publish** (`.github/workflows/publish.yml`) runs on that tag: npm (`@gram-data/tree-sitter-gram`), PyPI (`tree-sitter-gram`), and crates.io (`tree-sitter-gram`, `gram-lsp`, `gram`). The same tag also runs **Release** if you keep that workflow. npm and PyPI use trusted publishing (OIDC; no tokens, configured on the registries for workflow `publish.yml` with environments `npm` and `pypi`). crates.io still needs the `CARGO_REGISTRY_TOKEN` secret.
 
 1. Bump the version everywhere with the release script (it needs `npm ci` first, and uses the repo-pinned `tree-sitter` CLI):
    ```bash
