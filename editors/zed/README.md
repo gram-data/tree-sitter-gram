@@ -31,7 +31,7 @@ git clone https://github.com/gram-data/tree-sitter-gram.git
 
 # Copy or symlink the extension to your Zed extensions directory
 # On macOS/Linux:
-ln -s $(pwd)/tree-sitter-gram/editors/zed ~/.config/zed/extensions/gram
+ln -s $(pwd)/tree-sitter-gram/editors/zed ~/.config/zed/extensions/gram-data
 
 # On Windows:
 mklink /D "%APPDATA%\Zed\extensions\gram" "path\to\tree-sitter-gram\editors\zed"

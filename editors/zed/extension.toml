@@ -1,4 +1,4 @@
-id = "gram"
+id = "gram-data"
 name = "Gram Language Support"
 version = "0.8.0"
 schema_version = 1
