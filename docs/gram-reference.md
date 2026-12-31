@@ -21,8 +21,11 @@ Every valid gram document can be parsed to a `Pattern<Subject>` tree and seriali
 without loss of structure (though whitespace and style may differ).
 
 Comments (`// to end of line`) and whitespace (spaces, tabs, newlines) are freely interspersed
-between any two tokens and carry no semantic meaning. The one exception is fenced strings, whose
-content begins on the line after the opening ` ``` `.
+between any two tokens and carry no semantic meaning. The exceptions are fenced strings, whose
+content begins on the line after the opening ` ``` `. No comment
+may appear on that opening line, and a tagged string's tag must touch both its opening backticks
+and, in the single-backtick form, its string (see
+[Tagged strings](tagged-strings-and-injections.md)).
 
 ---
 

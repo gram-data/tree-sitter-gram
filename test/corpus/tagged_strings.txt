@@ -1,0 +1,279 @@
+==================
+Tag touching a backtick string
+==================
+
+(n {a: md`y`})
+
+---
+
+(gram_pattern
+  (node_pattern
+    (symbol)
+    (record
+      (record_property
+        (symbol)
+        (tagged_string
+          (symbol)
+          (string_content))))))
+
+==================
+Tag touching a fence, with trailing spaces
+==================
+
+(n {a: ```md  
+x
+```})
+
+---
+
+(gram_pattern
+  (node_pattern
+    (symbol)
+    (record
+      (record_property
+        (symbol)
+        (tagged_string
+          (symbol)
+          (string_content))))))
+
+==================
+Untagged fence whose first content line is a word
+==================
+
+(n {a: ```
+md
+x
+```})
+
+---
+
+(gram_pattern
+  (node_pattern
+    (symbol)
+    (record
+      (record_property
+        (symbol)
+        (string_literal
+          (string_content))))))
+
+==================
+Doc comment after a symbol value
+==================
+
+(n {a: x /** c */})
+
+---
+
+(gram_pattern
+  (node_pattern
+    (symbol)
+    (record
+      (record_property
+        (symbol)
+        (symbol))
+      (doc_comment))))
+
+==================
+Space between tag and string
+:error
+==================
+
+(n {a: md `y`})
+
+---
+
+
+
+==================
+Line break between tag and string
+:error
+==================
+
+(n {a: md
+`y`})
+
+---
+
+
+
+==================
+Line comment between tag and string
+:error
+==================
+
+(n {a: md// c
+`y`})
+
+---
+
+
+
+==================
+Doc comment between tag and string
+:error
+==================
+
+(n {a: md/** c */`y`})
+
+---
+
+
+
+==================
+Spaced doc comment between tag and string
+:error
+==================
+
+(n {a: md /** c */`y`})
+
+---
+
+
+
+==================
+Space between fence and tag
+:error
+==================
+
+(n {a: ``` md
+x
+```})
+
+---
+
+
+
+==================
+Doc comment between fence and tag
+:error
+==================
+
+(n {a: ```/** c */md
+x
+```})
+
+---
+
+
+
+==================
+Line comment after fence tag
+:error
+==================
+
+(n {a: ```md// c
+x
+```})
+
+---
+
+
+
+==================
+Doc comment after fence tag
+:error
+==================
+
+(n {a: ```md /** c */
+x
+```})
+
+---
+
+
+
+==================
+Line comment on untagged fence line
+:error
+==================
+
+(a {k: ``` // c
+md
+y
+```})
+
+---
+
+
+
+==================
+Doc comment on untagged fence line
+:error
+==================
+
+(a {k: ``` /** c */
+md
+y
+```})
+
+---
+
+
+
+==================
+Form feed before a comment after a fence tag
+:error
+==================
+
+(a {k: ```md// c
+x
+```})
+
+---
+
+
+==================
+Form feed before a comment on an untagged fence line
+:error
+==================
+
+(a {k: ```/** c */
+x
+```})
+
+---
+
+
+==================
+Tab between fence and tag
+:error
+==================
+
+(n {a: ```	md
+x
+```})
+
+---
+
+
+==================
+Doc comment on its own line between tag and string
+:error
+==================
+
+(n {a: md
+/** c */`y`})
+
+---
+
+
+==================
+Two doc comments between tag and string
+:error
+==================
+
+(n {a: md /** a */ /** b */`y`})
+
+---
+
+
+==================
+Line comment then doc comment between tag and string
+:error
+==================
+
+(n {a: md // a
+/** b */`y`})
+
+---
+

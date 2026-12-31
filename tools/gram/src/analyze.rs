@@ -2,7 +2,6 @@ use tree_sitter::{Node, Tree};
 
 use crate::names;
 use crate::record_keys;
-use crate::tagged_strings;
 use crate::trailing_commas;
 use crate::utf16;
 
@@ -37,10 +36,6 @@ pub(crate) fn analyze_without_names(source: &str) -> (Tree, Vec<Diagnostic>) {
     let mut diags = Vec::new();
     collect_syntax_errors(tree.root_node(), source.as_bytes(), &mut diags);
     diags.extend(record_keys::duplicate_key_diagnostics(
-        tree.root_node(),
-        source.as_bytes(),
-    ));
-    diags.extend(tagged_strings::tag_gap_diagnostics(
         tree.root_node(),
         source.as_bytes(),
     ));

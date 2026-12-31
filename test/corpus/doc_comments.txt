@@ -277,3 +277,36 @@ Empty plain block comment is not a doc comment
 ---
 
 
+
+==================
+Empty plain block comment does not extend to a later doc comment
+==================
+
+/**/
+(a)
+(b) /** real */
+(c)
+
+---
+
+(gram_pattern
+  (ERROR
+    (UNEXPECTED '/'))
+  (node_pattern
+    (symbol))
+  (node_pattern
+    (symbol))
+  (doc_comment)
+  (node_pattern
+    (symbol)))
+
+==================
+Comment opening with an empty block comment is not a doc comment
+:error
+==================
+
+/**/path */
+(a)
+
+---
+
