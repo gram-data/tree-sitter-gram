@@ -1,3 +1,9 @@
+const SYMBOL = /[a-zA-Z_][0-9a-zA-Z_.\-@]*/;
+
+// A `//` or `/** */` comment on the opening line of a fence.
+const FENCE_LINE_COMMENT =
+  /[ \t]*(\/\/[^\n]*|\/\*\*([^*\/][^*]*\*+|\*+)([^\/*][^*]*\*+)*\/)/;
+
 module.exports = grammar({
   name: "gram",
 
@@ -135,7 +141,7 @@ module.exports = grammar({
         field("value", choice($._scalar_value, $.array)),
       ),
 
-    symbol: ($) => token(/[a-zA-Z_][0-9a-zA-Z_.\-@]*/),
+    symbol: ($) => token(SYMBOL),
 
     range: ($) =>
       choice(
@@ -216,7 +222,7 @@ module.exports = grammar({
 
     _fenced_string_body: ($) =>
       seq(
-        "\n",
+        choice(/\r?\n/, never(FENCE_LINE_COMMENT)),
         field(
           "content",
           optional(alias($._fenced_string_content, $.string_content)),
@@ -230,14 +236,20 @@ module.exports = grammar({
       choice(
         seq(
           field("tag", $.symbol),
-          "`",
+          choice(
+            token.immediate("`"),
+            // A block comment ending against the backtick would otherwise pass
+            // as an extra. The backtick is part of the match so that comments
+            // after a plain symbol value are unaffected.
+            never(/\s*\/\*\*([^*\/][^*]*\*+|\*+)([^\/*][^*]*\*+)*\/`/),
+          ),
           field("content", alias($._backticked_text, $.string_content)),
           "`",
         ),
         seq(
           "```",
-          field("tag", $.symbol),
-          "\n",
+          field("tag", alias(token.immediate(SYMBOL), $.symbol)),
+          choice(token.immediate(/[ \t]*\r?\n/), never(FENCE_LINE_COMMENT)),
           field(
             "content",
             optional(alias($._fenced_string_content, $.string_content)),
@@ -409,6 +421,17 @@ module.exports = grammar({
     doc_comment: ($) => token(seq("/**", /([^*\/][^*]*\*+|\*+)([^\/*][^*]*\*+)*/, "/")),
   },
 });
+
+/**
+ * Rejects a comment where none may appear. Extras cannot be switched off for
+ * part of a rule, so this lexes the comment as a token of its own, followed by
+ * a token that can never match.
+ *
+ * @param {RegExp} comment
+ */
+function never(comment) {
+  return seq(token.immediate(prec(3, comment)), token.immediate(/[^\u0000-\u{10FFFF}]/u));
+}
 
 function delimit_string(rule, delimiter) {
   return seq(delimiter, field("content", rule), delimiter);

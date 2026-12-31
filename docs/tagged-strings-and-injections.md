@@ -13,7 +13,13 @@ A **tagged string** attaches a type or format tag to string content:
 
 The tag is a **symbol**; the content is arbitrary text (backtick form: single line with escapes; fenced form: multiline). The grammar does not restrict which tags may appear. Downstream libraries and editors interpret tags by convention.
 
-**The tag must touch the string.** Write `` md`text` `` and ` ```md `, not `` md `text` ``, ` ``` md `, or a tag followed by a newline or `//` comment before the backtick. The grammar is lenient here (whitespace and comments are extras that can float between tokens), so these forms still parse, but `gram lint` reports them as `tagged-string-gap` warnings (an error under `--strict`). Tools that edit tags should take the tag span from the `tag` field, not from the text next to the string.
+**The tag must touch the string.** Write `` md`text` `` and ` ```md `. These are syntax errors:
+
+- whitespace, a line break or a comment between the tag and the opening backtick (`` md `text` ``)
+- whitespace or a comment between the fence and the tag (` ``` md `)
+- a `//` or `/** */` comment on the opening fence line, tagged or untagged
+
+Trailing spaces or tabs on the fence line are allowed.
 
 ---
 

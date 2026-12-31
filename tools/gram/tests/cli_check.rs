@@ -175,11 +175,11 @@ fn lint_rules(expr: &str) -> Vec<String> {
 }
 
 #[test]
-fn adjacent_tagged_strings_have_no_gap_warning() {
+fn adjacent_tagged_strings_lint_clean() {
     for expr in [
         "(n {a: md`y`})",
         "(n {a: ```md\nx\n```})",
-        "(n {a: ```md  \nx\n```})",
+        "(n {a: ```md  \r\nx\r\n```})",
     ] {
         assert!(
             lint_rules(expr).is_empty(),
@@ -189,30 +189,21 @@ fn adjacent_tagged_strings_have_no_gap_warning() {
 }
 
 #[test]
-fn loose_tagged_strings_warn() {
+fn loose_tagged_strings_are_syntax_errors() {
     for expr in [
         "(n {a: md `y`})",
         "(n {a: md\n`y`})",
         "(n {a: md// c\n`y`})",
+        "(n {a: md/** c */`y`})",
         "(n {a: ``` md\nx\n```})",
         "(n {a: ```md// c\nx\n```})",
     ] {
-        assert_eq!(
-            lint_rules(expr),
-            vec!["tagged-string-gap"],
-            "expected one tagged-string-gap for {expr:?}"
+        let rules = lint_rules(expr);
+        assert!(
+            !rules.is_empty() && rules.iter().all(|r| r == "syntax-error"),
+            "expected only syntax errors for {expr:?}, got {rules:?}"
         );
     }
-}
-
-#[test]
-fn tagged_string_gap_is_a_warning_not_an_error() {
-    let expr = "(n {a: md `y`})";
-    gram().args(["lint", "-e", expr]).assert().success();
-    gram()
-        .args(["lint", "--strict", "-e", expr])
-        .assert()
-        .code(1);
 }
 
 #[test]

@@ -1274,8 +1274,37 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
-          "value": "\n"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "PATTERN",
+              "value": "\\r?\\n"
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "PREC",
+                    "value": 3,
+                    "content": {
+                      "type": "PATTERN",
+                      "value": "[ \\t]*(\\/\\/[^\\n]*|\\/\\*\\*([^*\\/][^*]*\\*+|\\*+)([^\\/*][^*]*\\*+)*\\/)"
+                    }
+                  }
+                },
+                {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "PATTERN",
+                    "value": "[^\\u0000-\\u{10FFFF}]",
+                    "flags": "u"
+                  }
+                }
+              ]
+            }
+          ]
         },
         {
           "type": "FIELD",
@@ -1330,8 +1359,40 @@
               }
             },
             {
-              "type": "STRING",
-              "value": "`"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "STRING",
+                    "value": "`"
+                  }
+                },
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "IMMEDIATE_TOKEN",
+                      "content": {
+                        "type": "PREC",
+                        "value": 3,
+                        "content": {
+                          "type": "PATTERN",
+                          "value": "\\s*\\/\\*\\*([^*\\/][^*]*\\*+|\\*+)([^\\/*][^*]*\\*+)*\\/`"
+                        }
+                      }
+                    },
+                    {
+                      "type": "IMMEDIATE_TOKEN",
+                      "content": {
+                        "type": "PATTERN",
+                        "value": "[^\\u0000-\\u{10FFFF}]",
+                        "flags": "u"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "type": "FIELD",
@@ -1363,13 +1424,53 @@
               "type": "FIELD",
               "name": "tag",
               "content": {
-                "type": "SYMBOL",
-                "name": "symbol"
+                "type": "ALIAS",
+                "content": {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "PATTERN",
+                    "value": "[a-zA-Z_][0-9a-zA-Z_.\\-@]*"
+                  }
+                },
+                "named": true,
+                "value": "symbol"
               }
             },
             {
-              "type": "STRING",
-              "value": "\n"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "PATTERN",
+                    "value": "[ \\t]*\\r?\\n"
+                  }
+                },
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "IMMEDIATE_TOKEN",
+                      "content": {
+                        "type": "PREC",
+                        "value": 3,
+                        "content": {
+                          "type": "PATTERN",
+                          "value": "[ \\t]*(\\/\\/[^\\n]*|\\/\\*\\*([^*\\/][^*]*\\*+|\\*+)([^\\/*][^*]*\\*+)*\\/)"
+                        }
+                      }
+                    },
+                    {
+                      "type": "IMMEDIATE_TOKEN",
+                      "content": {
+                        "type": "PATTERN",
+                        "value": "[^\\u0000-\\u{10FFFF}]",
+                        "flags": "u"
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "type": "FIELD",

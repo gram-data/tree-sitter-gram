@@ -9,7 +9,6 @@ pub mod names;
 mod parse;
 mod record_keys;
 mod skill;
-mod tagged_strings;
 mod trailing_commas;
 pub mod utf16;
 mod workspace;
