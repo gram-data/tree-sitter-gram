@@ -1,6 +1,6 @@
 id = "gram-data"
 name = "Gram Language Support"
-version = "0.8.0"
+version = "0.9.0"
 schema_version = 1
 authors = ["Gram Data Contributors"]
 description = "Support for Gram notation - composable data patterns"
@@ -13,7 +13,7 @@ capabilities = [
 # path = "grammars/tree-sitter-gram"
 [grammars.gram]
 repository = "https://github.com/gram-data/tree-sitter-gram"
-rev = "af902f09800ad32cf69a7e214acc2e1242b359fc"
+rev = "ca1ba695949ec1baa6e0a03156094f9aea63cdc2"
 
 # Doc comments (`/** ... */`) in gram files are injected with gramdoc.
 # Zed needs a full commit SHA here: v0.3.0 of gram-data/tree-sitter-gramdoc.
