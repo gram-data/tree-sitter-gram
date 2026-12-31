@@ -346,7 +346,10 @@ symbol              = /[a-zA-Z_][0-9a-zA-Z_.\-@]*/ ;
    Comments and whitespace are ignored everywhere (grammar extras).
    They may appear freely between any two tokens.
    Exception: fenced string bodies begin after the newline
-   following the opening ```, where the newline is significant. *)
+   following the opening ```, where the newline is significant.
+   Exception: a tagged string's tag must touch both its opening backticks
+   and, in the inline form, its string, and no comment may appear on the
+   opening line of a fence. *)
 
 comment    = "//", /.*/ ;     (* line comment to end of line *)
 
