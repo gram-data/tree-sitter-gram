@@ -299,3 +299,14 @@ Empty plain block comment does not extend to a later doc comment
   (doc_comment)
   (node_pattern
     (symbol)))
+
+==================
+Comment opening with an empty block comment is not a doc comment
+:error
+==================
+
+/**/path */
+(a)
+
+---
+

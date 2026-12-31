@@ -233,3 +233,47 @@ x
 
 ---
 
+
+==================
+Tab between fence and tag
+:error
+==================
+
+(n {a: ```	md
+x
+```})
+
+---
+
+
+==================
+Doc comment on its own line between tag and string
+:error
+==================
+
+(n {a: md
+/** c */`y`})
+
+---
+
+
+==================
+Two doc comments between tag and string
+:error
+==================
+
+(n {a: md /** a */ /** b */`y`})
+
+---
+
+
+==================
+Line comment then doc comment between tag and string
+:error
+==================
+
+(n {a: md // a
+/** b */`y`})
+
+---
+
