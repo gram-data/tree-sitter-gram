@@ -197,6 +197,9 @@ fn loose_tagged_strings_are_syntax_errors() {
         "(n {a: md/** c */`y`})",
         "(n {a: ``` md\nx\n```})",
         "(n {a: ```md// c\nx\n```})",
+        "(n {a: ```md\r// c\nx\n```})",
+        "(n {a: ```md\x0b// c\nx\n```})",
+        "(n {a: ```\x0c/** c */\nx\n```})",
     ] {
         let rules = lint_rules(expr);
         assert!(

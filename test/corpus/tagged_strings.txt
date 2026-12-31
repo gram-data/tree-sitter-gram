@@ -209,3 +209,27 @@ y
 ---
 
 
+
+==================
+Form feed before a comment after a fence tag
+:error
+==================
+
+(a {k: ```md// c
+x
+```})
+
+---
+
+
+==================
+Form feed before a comment on an untagged fence line
+:error
+==================
+
+(a {k: ```/** c */
+x
+```})
+
+---
+

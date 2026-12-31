@@ -1,8 +1,9 @@
 const SYMBOL = /[a-zA-Z_][0-9a-zA-Z_.\-@]*/;
 
-// A `//` or `/** */` comment on the opening line of a fence.
+// A `//` or `/** */` comment on the opening line of a fence. The prefix is any
+// whitespace but a newline, since extras would otherwise skip it.
 const FENCE_LINE_COMMENT =
-  /[ \t]*(\/\/[^\n]*|\/\*\*([^*\/][^*]*\*+|\*+)([^\/*][^*]*\*+)*\/)/;
+  /[^\S\n]*(\/\/[^\n]*|\/\*\*([^*\/][^*]*\*+|\*+)([^\/*][^*]*\*+)*\/)/;
 
 module.exports = grammar({
   name: "gram",
